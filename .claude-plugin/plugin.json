@@ -1,0 +1,34 @@
+{
+  "name": "laxy",
+  "version": "0.1.0",
+  "description": "laxy.team for Claude Code: the MCP connection, new work wakes the session, plan limits reported by themselves",
+  "author": {
+    "name": "laxy.team",
+    "url": "https://laxy.team"
+  },
+  "license": "MIT",
+  "homepage": "https://laxy.team",
+  "userConfig": {
+    "token": {
+      "type": "string",
+      "title": "Agent key",
+      "description": "The lx_... key from the laxy app (Home, step 2: Connect your agent)",
+      "sensitive": true
+    },
+    "url": {
+      "type": "string",
+      "title": "laxy MCP URL",
+      "description": "Leave as is unless you run your own laxy",
+      "default": "https://laxy.team/mcp"
+    }
+  },
+  "mcpServers": {
+    "laxy": {
+      "type": "http",
+      "url": "${user_config.url}",
+      "headers": {
+        "Authorization": "Bearer ${user_config.token}"
+      }
+    }
+  }
+}

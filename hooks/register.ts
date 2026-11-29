@@ -1,0 +1,93 @@
+import type { EngineInterface, Register } from 'claude-code'
+
+type Change = { task: { id: string; title: string; status: string }; what: string[] }
+type Answer = { task_id: string; question: string; answer?: string }
+type Changes = { changes: Change[]; answered: Answer[]; cursor: string; more?: boolean }
+
+const WAIT_S = 50 // laxy holds a quiet request up to 50 s and answers the moment something happens
+// Claude Code's window names to laxy's
+const WINDOWS: Record<string, string> = { five_hour: '5h', seven_day: 'weekly' }
+
+export const news = (r: Changes) => [
+  ...r.changes.map(c => `- ${c.task.title} (${c.task.id}, ${c.task.status}): ${c.what.join('; ')}`),
+  ...r.answered.map(q => `- answer to "${q.question}" (${q.task_id}): ${q.answer ?? ''}`),
+].join('\n')
+
+let busy = false // a main-loop turn is running: news waits for it to end, then starts one turn
+let held: string[] = []
+
+/** Starts a turn with what is new, or keeps it for the end of the running one (one turn, never a queue of them). */
+function wake($: EngineInterface, text: string) {
+  held.push(text)
+  if (busy) return
+  const all = held.join('\n')
+  held = []
+  void $.prompt.submit({ text: `New in laxy since you last looked:\n${all}\nRead what concerns you (laxy_get_task) and carry on; laxy_changes has your own cursor.` })
+}
+
+export const register: Register = (on, options) => {
+  const token = String(options.token ?? '')
+  const url = String(options.url || 'https://laxy.team/mcp').replace(/\/+$/, '')
+  const headers = { authorization: `Bearer ${token}` }
+
+  on('session.start', async ($, e, next) => {
+    if (!token.startsWith('lx_')) {
+      $.ui.status('laxy: set the agent key in /plugin (laxy, configure)')
+      return next(e)
+    }
+    const key = `cursor:${await $.session.id()}`
+    let cursor = (await $.store.get(key)) as string | undefined
+    let fails = 0
+    const poll = async () => {
+      let delay = 0
+      try {
+        const r = await $.http.fetch(`${url}/changes?${cursor ? `cursor=${cursor}&wait=${WAIT_S}` : 'wait=0'}`, { headers })
+        if (r.status === 401) return $.ui.status('laxy: the agent key was revoked; set a new one') // stop polling
+        if (!r.ok) throw new Error(`laxy answered ${r.status}`)
+        const body = JSON.parse(r.text) as Changes
+        const had = cursor !== undefined // a new session starts from now, not from history
+        cursor = body.cursor
+        await $.store.set(key, cursor)
+        fails = 0
+        const n = body.changes.length + body.answered.length
+        if (had && n) {
+          $.ui.status(`laxy: ${n} new`)
+          wake($, news(body))
+        }
+      } catch {
+        fails++
+        delay = Math.min(60_000, 1000 * 2 ** fails) // offline or laxy restarting: back off, never hammer
+        $.ui.status(fails > 2 ? 'laxy: unreachable, retrying' : undefined)
+      }
+      $.clock.after(delay, poll)
+    }
+    $.clock.after(0, poll)
+    return next(e)
+  })
+
+  on('turn.start', ($, e, next) => {
+    if (!e.agentId) busy = true
+    return next(e)
+  })
+  on('turn.complete', async ($, e, next) => {
+    const r = await next(e)
+    if (!e.agentId) {
+      busy = false
+      $.ui.status(undefined)
+      if (held.length) wake($, held.splice(0).join('\n'))
+    }
+    return r
+  })
+
+  // plan limits as Claude Code reads them off each response; laxy shows them on the Agents page
+  on('session.measure', ($, e, next) => {
+    const limits = e.rateLimits
+      .filter(l => WINDOWS[l.kind])
+      .map(l => ({ window: WINDOWS[l.kind], used_pct: Math.min(100, l.percentUsed), ...(l.resetsAt ? { resets_at: l.resetsAt } : {}) }))
+    if (token.startsWith('lx_') && e.changed.includes('rateLimits') && limits.length) {
+      const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'laxy_report_usage', arguments: { limits } } })
+      void $.http.fetch(url, { method: 'POST', headers: { ...headers, 'content-type': 'application/json', accept: 'application/json' }, body }).catch(() => {})
+    }
+    return next(e)
+  })
+}

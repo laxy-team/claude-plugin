@@ -1,0 +1,16 @@
+{
+  "name": "laxy",
+  "owner": {
+    "name": "laxy.team"
+  },
+  "metadata": {
+    "description": "The laxy.team plugin for Claude Code"
+  },
+  "plugins": [
+    {
+      "name": "laxy",
+      "source": "./",
+      "description": "laxy.team for Claude Code: the MCP connection, new work wakes the session, plan limits reported by themselves"
+    }
+  ]
+}
