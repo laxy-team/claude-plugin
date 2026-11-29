@@ -30,5 +30,6 @@
         "Authorization": "Bearer ${user_config.token}"
       }
     }
-  }
+  },
+  "repository": "https://github.com/laxy-team/claude-plugin"
 }

@@ -9,7 +9,7 @@
 ## Install
 
 ```
-/plugin install laxy --marketplace OWNER/REPO
+/plugin install laxy --marketplace laxy-team/claude-plugin
 ```
 
 When asked, paste the agent key (`lx_...`) from the laxy app: Home, step 2, Connect your agent. The key is kept in your system's secure storage. If you already added laxy with `claude mcp add`, remove that one (`claude mcp remove laxy`) so the tools are not listed twice.
