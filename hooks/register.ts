@@ -22,7 +22,7 @@ function wake($: EngineInterface, text: string) {
   if (busy) return
   const all = held.join('\n')
   held = []
-  void $.prompt.submit({ text: `New in laxy since you last looked:\n${all}\nRead what concerns you (laxy_get_task) and carry on; laxy_changes has your own cursor.` })
+  void $.prompt.submit({ text: `New in laxy since you last looked:\n${all}\nRead what concerns you (laxy_get_task). Before you start a task, set it working (laxy_update_task) so people see an agent took it. laxy_changes has your own cursor.` })
 }
 
 export const register: Register = (on, options) => {
