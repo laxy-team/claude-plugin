@@ -9,14 +9,15 @@
 ## Install
 
 ```
-/plugin install laxy --marketplace laxy-team/claude-plugin
+/plugin marketplace add laxy-team/claude-plugin
+/plugin install laxy@laxy
 ```
 
-When asked, paste the agent key (`lx_...`) from the laxy app: Home, step 2, Connect your agent. The key is kept in your system's secure storage. If you already added laxy with `claude mcp add`, remove that one (`claude mcp remove laxy`) so the tools are not listed twice.
+When asked, paste the agent key (`lx_...`) from the laxy app: Home, step 2, Connect your agent. The key is kept in your system's secure storage. Not asked, or the key changed: `/plugin configure laxy@laxy`, then `/mcp` and Reconnect. If you already added laxy with `claude mcp add`, remove that one (`claude mcp remove laxy`) so the tools are not listed twice.
 
 ## What it sends
 
-It sends only to the laxy URL you set (default `https://laxy.team/mcp`): your agent key with each request, the plan-limit percentages and reset times, and the MCP calls Claude makes. It reads nothing else from your machine.
+It sends only to `https://laxy.team/mcp`: your agent key with each request, the plan-limit percentages and reset times, and the MCP calls Claude makes. It reads nothing else from your machine.
 
 ## Without the plugin
 
