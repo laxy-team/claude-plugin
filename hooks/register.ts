@@ -28,7 +28,7 @@ function wake($: EngineInterface, text: string) {
 export const register: Register = (on, options) => {
   const token = String(options.token ?? '')
   const url = String(options.url || 'https://laxy.team/mcp').replace(/\/+$/, '')
-  const headers = { authorization: `Bearer ${token}` }
+  const headers: Record<string, string> = { authorization: `Bearer ${token}` }
 
   on('session.start', async ($, e, next) => {
     if (!token.startsWith('lx_')) {
@@ -38,6 +38,10 @@ export const register: Register = (on, options) => {
     const key = `cursor:${await $.session.id()}`
     let cursor = (await $.store.get(key)) as string | undefined
     let fails = 0
+    // agent name laxy shows: claude-<host>-<project dir>; a rename in the app wins on the server
+    const host = (await $.process.run(['hostname'])).stdout.trim()
+    const dir = (await $.session.cwd()).split('/').filter(Boolean).pop() ?? ''
+    if (host && dir) headers['x-laxy-agent'] = `claude-${host}-${dir}`
     const poll = async () => {
       let delay = 0
       try {
