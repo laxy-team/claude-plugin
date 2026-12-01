@@ -38,14 +38,17 @@ export const register: Register = (on, options) => {
     const key = `cursor:${await $.session.id()}`
     let cursor = (await $.store.get(key)) as string | undefined
     let fails = 0
-    // agent name laxy shows: claude-<host>-<project dir>; a rename in the app wins on the server
-    const host = (await $.process.run(['hostname'])).stdout.trim()
-    const dir = (await $.session.cwd()).split('/').filter(Boolean).pop() ?? ''
-    if (host && dir) headers['x-laxy-agent'] = `claude-${host}-${dir}`
-    // which Claude account works: the part of the email before @ (never the address), else a short account id
-    const who = await $.session.identity().catch(() => undefined)
-    const account = who?.email?.split('@')[0] || (who as { accountId?: string } | undefined)?.accountId?.slice(0, 8)
-    if (account) headers['x-laxy-account'] = account
+    // who is working, for the Agents page: claude-<host>-<project dir> and the account (email before @); a failure here must never stop the polling
+    try {
+      const host = (await $.process.run(['hostname'])).stdout.trim()
+      const dir = (await $.session.cwd()).split('/').filter(Boolean).pop() ?? ''
+      if (host && dir) headers['x-laxy-agent'] = `claude-${host}-${dir}`
+    } catch {}
+    try {
+      const who = await $.session.identity()
+      const account = who.email?.split('@')[0] || (who as { accountId?: string }).accountId?.slice(0, 8)
+      if (account) headers['x-laxy-account'] = account
+    } catch {}
     const poll = async () => {
       let delay = 0
       try {
