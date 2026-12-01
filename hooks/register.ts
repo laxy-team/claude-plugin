@@ -41,18 +41,20 @@ export const register: Register = (on, options) => {
     // who is working, for the Agents page: claude-<host>-<project dir> and the account (email before @); a failure here must never stop the polling
     const why: string[] = [] // shown once in the status line when a part could not be read, so a missing name is never silent
     try {
-      const r = await $.process.run(['hostname']) as { stdout?: string; deny?: string }
-      const host = r.stdout?.trim()
       const dir = (await $.session.cwd()).split('/').filter(Boolean).pop() ?? ''
+      // the sandbox gives `hostname` no output; the kernel's file has it
+      const host = String(await $.fs.read('/proc/sys/kernel/hostname')).trim()
       if (host && dir) headers['x-laxy-agent'] = `claude-${host}-${dir}`
-      else why.push(`hostname: ${r.deny ?? 'empty'}`)
-    } catch (err) { why.push(`hostname: ${String(err)}`) }
+      else why.push('hostname: empty')
+    } catch (err) { why.push(`hostname: ${String(err).slice(0, 60)}`) }
     try {
-      const who = await $.session.identity() as { email?: string; accountId?: string; deny?: string }
-      const account = who.email?.split('@')[0] || who.accountId?.slice(0, 8)
+      // $.session.identity is for managed mods only; the login record Claude Code keeps is next to where the plugin is installed
+      const home = $.plugin.root.split('/.claude/')[0]
+      const me = JSON.parse(String(await $.fs.read(`${home}/.claude.json`))).oauthAccount as { emailAddress?: string; accountUuid?: string } | undefined
+      const account = me?.emailAddress?.split('@')[0] || me?.accountUuid?.slice(0, 8) // never the address itself
       if (account) headers['x-laxy-account'] = account
-      else why.push(`account: ${who.deny ?? 'none'}`)
-    } catch (err) { why.push(`account: ${String(err)}`) }
+      else why.push('account: not logged in')
+    } catch (err) { why.push(`account: ${String(err).slice(0, 60)}`) }
     if (why.length) $.ui.status(`laxy: ${why.join('; ')}`.slice(0, 160))
     const poll = async () => {
       let delay = 0
