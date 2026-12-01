@@ -83,6 +83,15 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // a permission prompt or a diff waits on the person in the console: laxy shows it on the working tasks, so nobody wonders why nothing moves
+  on('session.state', ($, e, next) => {
+    if (token.startsWith('lx_')) {
+      const waiting = e.status === 'waiting' ? e.waitingFor ?? 'input needed' : null
+      void $.http.fetch(`${url}/waiting`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ waiting }) }).catch(() => {})
+    }
+    return next(e)
+  })
+
   on('turn.start', ($, e, next) => {
     if (!e.agentId) busy = true
     return next(e)
