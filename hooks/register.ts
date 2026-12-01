@@ -39,16 +39,21 @@ export const register: Register = (on, options) => {
     let cursor = (await $.store.get(key)) as string | undefined
     let fails = 0
     // who is working, for the Agents page: claude-<host>-<project dir> and the account (email before @); a failure here must never stop the polling
+    const why: string[] = [] // shown once in the status line when a part could not be read, so a missing name is never silent
     try {
-      const host = (await $.process.run(['hostname'])).stdout.trim()
+      const r = await $.process.run(['hostname']) as { stdout?: string; deny?: string }
+      const host = r.stdout?.trim()
       const dir = (await $.session.cwd()).split('/').filter(Boolean).pop() ?? ''
       if (host && dir) headers['x-laxy-agent'] = `claude-${host}-${dir}`
-    } catch {}
+      else why.push(`hostname: ${r.deny ?? 'empty'}`)
+    } catch (err) { why.push(`hostname: ${String(err)}`) }
     try {
-      const who = await $.session.identity()
-      const account = who.email?.split('@')[0] || (who as { accountId?: string }).accountId?.slice(0, 8)
+      const who = await $.session.identity() as { email?: string; accountId?: string; deny?: string }
+      const account = who.email?.split('@')[0] || who.accountId?.slice(0, 8)
       if (account) headers['x-laxy-account'] = account
-    } catch {}
+      else why.push(`account: ${who.deny ?? 'none'}`)
+    } catch (err) { why.push(`account: ${String(err)}`) }
+    if (why.length) $.ui.status(`laxy: ${why.join('; ')}`.slice(0, 160))
     const poll = async () => {
       let delay = 0
       try {
