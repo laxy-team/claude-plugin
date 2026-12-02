@@ -82,21 +82,24 @@ export const register: Register = (on, options) => {
       $.clock.after(delay, poll)
     }
     $.clock.after(0, poll)
-    // an idle session with tasks nobody moves (a missed wake-up, a restart): look at them again, each at most every 30 min
+    // tasks nobody moves: a working one silent for 5 min gets asked for an update, a pending one to be started; each at most every 15 min
     const nudged = new Map<string, number>()
     const nudge = async () => {
       try {
         if (!busy) {
-          const r = await $.http.fetch(`${url}/backlog?idle=10`, { headers })
+          const r = await $.http.fetch(`${url}/backlog?idle=5`, { headers })
           if (r.ok) {
             const now = Date.now()
-            const due = (JSON.parse(r.text).items as { id: string; title: string; status: string }[]).filter(t => now - (nudged.get(t.id) ?? 0) > 30 * 60_000)
+            const due = (JSON.parse(r.text).items as { id: string; title: string; status: string; updated_at: string }[]).filter(t => now - (nudged.get(t.id) ?? 0) > 15 * 60_000)
             for (const t of due) nudged.set(t.id, now)
-            if (due.length) wake($, due.map(t => `- ${t.title} (${t.id}, ${t.status}): not moving, nobody is working on it`).join('\n'))
+            const mins = (t: { updated_at: string }) => Math.max(1, Math.round((now - Date.parse(t.updated_at)) / 60_000))
+            if (due.length) wake($, due.map(t => t.status === 'working'
+              ? `- ${t.title} (${t.id}, working): no update for ${mins(t)} min. Post where it stands (activity, percent, description), or set it blocked, done or failed`
+              : `- ${t.title} (${t.id}, ${t.status}): not started for ${mins(t)} min, nobody is working on it`).join('\n'))
           }
         }
       } catch { /* the next round tries again */ }
-      $.clock.after(5 * 60_000, nudge)
+      $.clock.after(2 * 60_000, nudge)
     }
     $.clock.after(60_000, nudge)
     return next(e)
