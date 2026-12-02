@@ -58,6 +58,7 @@ export const register: Register = (on, options) => {
     if (why.length) $.ui.status(`laxy: ${why.join('; ')}`.slice(0, 160))
     const poll = async () => {
       let delay = 0
+      const began = Date.now()
       try {
         const r = await $.http.fetch(`${url}/changes?${cursor ? `cursor=${cursor}&wait=${WAIT_S}` : 'wait=0'}`, { headers })
         if (r.status === 401) return $.ui.status('laxy: the agent key was revoked; set a new one') // stop polling
@@ -68,6 +69,7 @@ export const register: Register = (on, options) => {
         await $.store.set(key, cursor)
         fails = 0
         const n = body.changes.length + body.answered.length
+        if (!n && Date.now() - began < 1000) delay = 2000 // an answer that came at once with no news must not become a spin
         if (had && n) {
           $.ui.status(`laxy: ${n} new`)
           wake($, news(body))
