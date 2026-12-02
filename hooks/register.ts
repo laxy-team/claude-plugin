@@ -94,7 +94,7 @@ export const register: Register = (on, options) => {
             for (const t of due) nudged.set(t.id, now)
             const mins = (t: { updated_at: string }) => Math.max(1, Math.round((now - Date.parse(t.updated_at)) / 60_000))
             if (due.length) wake($, due.map(t => t.status === 'working'
-              ? `- ${t.title} (${t.id}, working): no update for ${mins(t)} min. Post where it stands (activity, percent, description), or set it blocked, done or failed`
+              ? `- ${t.title} (${t.id}, working): no update for ${mins(t)} min. Update summary, percent and activity, or set it blocked, done or failed`
               : `- ${t.title} (${t.id}, ${t.status}): not started for ${mins(t)} min, nobody is working on it`).join('\n'))
           }
         }
