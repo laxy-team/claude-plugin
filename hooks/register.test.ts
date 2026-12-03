@@ -15,7 +15,7 @@ function laxy(on: On, clock: ReturnType<typeof mock.clock>) {
     while (!queue.length && status === 200) await clock.sleep(1000)
     return { value: { status, ok: status === 200, headers: {}, text: JSON.stringify(queue.shift() ?? {}) } }
   })
-  return { queue, seen, revoke: () => { status = 401 } }
+  return { queue, seen, revoke: () => { status = 401 }, answer: (s: number) => { status = s } }
 }
 
 function engine(on: On) {
@@ -85,4 +85,20 @@ test('a revoked key stops the polling; plan limits go to laxy_report_usage', OPT
   await clock.advance(10_000)
   expect(l.seen.filter(s => !s.body).length).toBe(polls)
   expect(ui.status.at(-1)).toContain('revoked')
+})
+
+test('"unreachable" shows after three failures and clears itself when laxy answers again', OPTS, async ($, on) => {
+  const clock = mock.clock(on)
+  mock.store(on)
+  const l = laxy(on, clock)
+  const ui = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  l.answer(502)
+  await clock.advance(60_000)
+  expect(ui.status).toContain('laxy: unreachable, retrying')
+  l.answer(200)
+  l.queue.push({ changes: [], answered: [], cursor: '20' })
+  await clock.advance(60_000)
+  expect(ui.status.lastIndexOf(undefined)).toBeGreaterThan(ui.status.lastIndexOf('laxy: unreachable, retrying'))
 })

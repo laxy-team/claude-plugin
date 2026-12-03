@@ -67,6 +67,7 @@ export const register: Register = (on, options) => {
         const had = cursor !== undefined // a new session starts from now, not from history
         cursor = body.cursor
         await $.store.set(key, cursor)
+        if (fails > 2) $.ui.status(undefined) // the "unreachable" note must not outlive the outage
         fails = 0
         const n = body.changes.length + body.answered.length
         if (!n && Date.now() - began < 1000) delay = 2000 // an answer that came at once with no news must not become a spin
